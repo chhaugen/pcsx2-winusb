@@ -1,0 +1,89 @@
+name: WinUSB Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  validate-tag:
+    name: Validate semantic-version tag
+    runs-on: ubuntu-latest
+    outputs:
+      valid: ${{ steps.validate.outputs.valid }}
+    steps:
+      - name: Check tag format
+        id: validate
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          # Accept vX.Y.Z, with optional semantic-version prerelease/build suffixes.
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]+)(\.[0-9A-Za-z-]+)*)?(\+([0-9A-Za-z-]+)(\.[0-9A-Za-z-]+)*)?$'
+          if [[ "$TAG_NAME" =~ $semver ]]; then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping '$TAG_NAME'; expected a tag such as v1.2.3."
+          fi
+
+  build-dependencies:
+    name: Windows dependencies
+    if: needs.validate-tag.outputs.valid == 'true'
+    needs: validate-tag
+    uses: ./.github/workflows/windows_deps_build.yml
+    with:
+      os: windows-2025-vs2026
+      platform: x64
+
+  build-windows:
+    name: Windows x64 Release
+    if: needs.validate-tag.outputs.valid == 'true'
+    needs: [validate-tag, build-dependencies]
+    uses: ./.github/workflows/windows_build_qt.yml
+    with:
+      jobName: WinUSB Windows x64 Release
+      artifactPrefixName: PCSX2-winusb-windows-x64
+      os: windows-2025-vs2026
+      platform: x64
+      configuration: Release
+      fetchTags: true
+      stableBuild: true
+    secrets: inherit
+
+  publish-release:
+    name: Publish GitHub release
+    if: needs.validate-tag.outputs.valid == 'true'
+    needs: [validate-tag, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "PCSX2-winusb-windows-x64-*"
+          path: release-package
+          merge-multiple: true
+
+      - name: Package Windows release
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          mkdir -p release
+          cd release-package
+          7z a -tzip "../release/PCSX2-winusb-${TAG_NAME}-windows-x64.zip" ./bin
+
+      - name: Publish release
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: PCSX2 WinUSB ${{ github.ref_name }}
+          body: |
+            Windows x64 Release build of this WinUSB passthrough fork.
+
+            Extract the ZIP and run pcsx2-qtx64.exe. See README.md for WinUSB setup and device selection.
+          files: release/PCSX2-winusb-*.zip
+          fail_on_unmatched_files: true

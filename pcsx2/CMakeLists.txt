@@ -409,6 +409,12 @@ set(pcsx2USBSources
 	USB/usb-printer/usb-printer.cpp
 )
 
+if(WIN32)
+	list(APPEND pcsx2USBSources
+		USB/usb-winusb/usb-winusb.cpp
+	)
+endif()
+
 # USB headers
 set(pcsx2USBHeaders
 	USB/USB.h
@@ -444,6 +450,12 @@ set(pcsx2USBHeaders
 	USB/usb-pad/usb-trance-vibrator.h
 	USB/usb-printer/usb-printer.h
 )
+
+if(WIN32)
+	list(APPEND pcsx2USBHeaders
+		USB/usb-winusb/usb-winusb.h
+	)
+endif()
 
 # Host PAD
 set(pcsx2PADSources
@@ -1187,6 +1199,7 @@ if(WIN32)
 		dxguid.lib
 		dinput8.lib
 		hid.lib
+		winusb.lib
 		PowrProf.lib
 		d3dcompiler.lib
 		dxcompiler.lib

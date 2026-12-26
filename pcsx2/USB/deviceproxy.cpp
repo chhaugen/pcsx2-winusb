@@ -16,6 +16,9 @@
 #include "usb-pad/usb-turntable.h"
 #include "usb-printer/usb-printer.h"
 #include "usb-lightgun/guncon2.h"
+#ifdef _WIN32
+#include "usb-winusb/usb-winusb.h"
+#endif
 
 RegisterDevice* RegisterDevice::registerDevice = nullptr;
 
@@ -85,6 +88,9 @@ void RegisterDevice::Register()
 	inst.Add(DEVTYPE_GAMETRAK, new usb_pad::GametrakDevice());
 	inst.Add(DEVTYPE_REALPLAY, new usb_pad::RealPlayDevice());
 	inst.Add(DEVTYPE_TRAIN, new usb_pad::TrainDevice());
+#ifdef _WIN32
+	inst.Add(DEVTYPE_WINUSB, new usb_winusb::WinUSBDevice());
+#endif
 }
 
 void RegisterDevice::Unregister()

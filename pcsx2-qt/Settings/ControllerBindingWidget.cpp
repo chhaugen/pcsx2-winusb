@@ -779,6 +779,10 @@ void ControllerCustomSettingsWidget::createSettingWidgets(const char* translatio
 				cb->setObjectName(QString::fromUtf8(si.name));
 				if (si.get_options)
 				{
+					// Device paths and VID:PID values may not be in the current
+					// enumeration, so allow manually entered values as well.
+					cb->setEditable(true);
+					cb->setInsertPolicy(QComboBox::NoInsert);
 					std::vector<std::pair<std::string, std::string>> options(si.get_options());
 					for (const auto& [name, display_name] : options)
 						cb->addItem(QString::fromStdString(display_name), QString::fromStdString(name));

@@ -161,6 +161,20 @@ namespace SettingWidgetBinder
 
 		static QString getStringValue(const QComboBox* widget)
 		{
+			if (widget->isEditable())
+			{
+				// An editable combo can either contain a selected item (whose
+				// display text differs from its value) or arbitrary user text.
+				const int index = widget->currentIndex();
+				if (index >= 0 && widget->currentText() == widget->itemText(index))
+				{
+					const QVariant item_data(widget->itemData(index));
+					if (item_data.metaType().id() == QMetaType::QString)
+						return item_data.toString();
+				}
+				return widget->currentText();
+			}
+
 			const QVariant currentData(widget->currentData());
 			if (currentData.metaType().id() == QMetaType::QString)
 				return currentData.toString();
@@ -173,6 +187,16 @@ namespace SettingWidgetBinder
 			if (index >= 0)
 			{
 				widget->setCurrentIndex(index);
+				return;
+			}
+
+			if (widget->isEditable())
+			{
+				const int text_index = widget->findText(value);
+				if (text_index >= 0)
+					widget->setCurrentIndex(text_index);
+				else
+					widget->setEditText(value);
 				return;
 			}
 
@@ -194,7 +218,16 @@ namespace SettingWidgetBinder
 		template <typename F>
 		static void connectValueChanged(QComboBox* widget, F func)
 		{
-			widget->connect(widget, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), func);
+			if (widget->isEditable())
+			{
+				// currentTextChanged covers both dropdown selection and typing,
+				// without issuing two setting updates for one selection.
+				widget->connect(widget, &QComboBox::currentTextChanged, func);
+			}
+			else
+			{
+				widget->connect(widget, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), func);
+			}
 		}
 	};
 
